@@ -107,6 +107,8 @@ Kainterra/
 | POST | `/api/route` | `{"start": "lat,lng", "place_id": "jollibee"` or `"destination": "lat,lng", "profile": "foot\|bike\|car", "unit": "km\|mi"}` | `{distance, duration, duration_ms, points, bbox, steps}` |
 | GET | `/api/search` | `?q=tapsilogan` | `{results: [{name, address, location, kind, distance_km}]}` |
 | GET | `/api/reverse` | `?point=14.61,120.99` | `{name, address}` |
+| POST | `/api/compare` | `{"start": "lat,lng", "place_id": "jollibee"` or `"destination": "lat,lng", "unit": "km\|mi"}` | `{unit, options: [{profile, label, distance, duration, duration_ms}]}` (an option has `error` instead if that route type failed) |
+| POST | `/api/crawl` | `{"start": "lat,lng", "place_ids": ["jollibee", "kfc"], "profile": "foot\|bike\|car", "unit": "km\|mi"}` (1 to 5 places) | `{distance, duration, duration_ms, points, legs}` |
 
 Errors always look like `{"error": "message"}` with status 400 (bad input), 404, 429 (rate limit)
 or 502–504 (GraphHopper problem). `app.py` only depends on what `routing_api.py` returns, so
@@ -121,10 +123,20 @@ switching to another routing API means changing `routing_api.py` only.
 
 ### Backlog (future enhancements)
 - Opening hours and "open now" filter
-- Compare walk / bike / drive times side by side
+- ~~Compare walk / bike / drive times side by side~~ (API done: `POST /api/compare`; page UI still to do)
 - Favorite places saved in the browser
 - More food places, loaded from a database instead of a Python list
-- Multi-stop food crawls (GraphHopper supports several `point`s)
+- ~~Multi-stop food crawls~~ (API done: `POST /api/crawl`; page UI still to do)
+
+## Testing and CI/CD
+```
+python -m pip install -r requirements-dev.txt
+python -m pytest
+```
+The tests never call GraphHopper and need no API key; they replace the network call with fake data.
+Every push and pull request is tested automatically by GitHub Actions
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) on Python 3.11 and 3.12.
+Full write-up: [docs/ci-cd-project-report.md](docs/ci-cd-project-report.md).
 
 ## Data sources
 - Routes: [GraphHopper Directions API](https://docs.graphhopper.com/#tag/Routing-API)
