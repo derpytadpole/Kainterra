@@ -16,7 +16,7 @@ Record as a screen capture with voiceover. Each section lists what to show.
 - Optional: show a request in a REST client or `curl` with your own GraphHopper key.
 
 ## 4. Changes pushed to GitHub (45 s)
-- Show the branch `feature/ci-tests`, its commits and the pull request.
+- Show the branch `feature/ci-tests`, its commits and pull request #4, which was merged into `main` after all four checks passed.
 
 ## 5. Test cases (1.5 min)
 - Open `tests/test_routing_api.py` and `tests/test_api.py`.
@@ -27,7 +27,7 @@ Record as a screen capture with voiceover. Each section lists what to show.
 ## 6. CI/CD pipeline (1.5 min)
 - Open `.github/workflows/ci.yml`: triggers, the Python 3.11 and 3.12 matrix, the steps.
 - Open the Actions tab and show a green run.
-- **Show the safety net:** on a throwaway branch break something (for example change `"foot"` to `"walk"` in `PROFILES`), push, open a PR, show the red check, then fix it and show it turn green.
+- **Show the safety net:** on a new throwaway branch from `main` (pull request #4 is already merged) break something (for example change `"foot"` to `"walk"` in `PROFILES`), push, open a PR, show the red check, then fix it and show it turn green.
 - Mention Jenkins and CircleCI were considered and why Actions was chosen.
 
 ## 7. Reflection (1 min)
