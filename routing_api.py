@@ -195,6 +195,62 @@ def get_route(start, destination, profile="foot", unit="km"):
     }
 
 
+def compare_routes(start, destination, unit="km"):
+    """
+    Walk, bike and drive to the same place side by side.
+
+    Returns {"unit": unit, "options": [{profile, label, distance, duration, duration_ms}
+    or {profile, label, error}, ...]}. One route type failing (for example no bike path)
+    only marks that option with an error; if all three fail the first error is raised.
+    """
+    options, first_error = [], None
+    for profile, label in PROFILES.items():
+        try:
+            route = get_route(start, destination, profile, unit)
+        except GraphHopperError as error:
+            first_error = first_error or error
+            options.append({"profile": profile, "label": label, "error": error.message})
+            continue
+        options.append({
+            "profile": profile,
+            "label": label,
+            "distance": route["distance"],
+            "duration": route["duration"],
+            "duration_ms": route["duration_ms"],
+        })
+    if all("error" in option for option in options):
+        raise first_error
+    return {"unit": unit, "options": options}
+
+
+def get_crawl(stops, profile="foot", unit="km"):
+    """
+    A multi-stop food crawl: route through the "lat,lng" strings in `stops`, in order.
+
+    Returns {profile, unit, distance, duration, duration_ms, points, legs}, where each leg
+    is {distance, duration, duration_ms} for one hop between two stops.
+    """
+    if len(stops) < 2:
+        raise ValueError("A crawl needs at least two stops.")
+    legs, points, total_ms, total_distance = [], [], 0, 0.0
+    for a, b in zip(stops, stops[1:]):
+        route = get_route(a, b, profile, unit)
+        legs.append({"distance": route["distance"], "duration": route["duration"],
+                     "duration_ms": route["duration_ms"]})
+        points.extend(route["points"])
+        total_ms += route["duration_ms"]
+        total_distance += route["distance"]
+    return {
+        "profile": profile,
+        "unit": unit,
+        "distance": round(total_distance, 3),
+        "duration": format_duration(total_ms),
+        "duration_ms": total_ms,
+        "points": points,
+        "legs": legs,
+    }
+
+
 # ---------------------------------------------------------------- geocoding
 
 def _describe(hit):

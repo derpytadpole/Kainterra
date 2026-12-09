@@ -8,6 +8,8 @@ never reloads. Everything dynamic goes through these JSON endpoints:
 
     GET  /api/places   ?type=&budget=        food places + count per food type
     POST /api/route    {start, place_id | destination, profile, unit}
+    POST /api/compare  {start, place_id | destination, unit}   walk / bike / drive side by side
+    POST /api/crawl    {start, place_ids, profile, unit}       multi-stop food crawl
     GET  /api/search   ?q=                   places near UST   (GraphHopper Geocoding)
     GET  /api/reverse  ?point=lat,lng        name of a point   (GraphHopper reverse geocoding)
 
@@ -46,6 +48,23 @@ def parse_point(text, what="location"):
         raise InputError(f"The {what} is not a real place: latitude must be -90 to 90 "
                          "and longitude -180 to 180.")
     return f"{lat:.6f},{lng:.6f}"
+
+
+def trip_points(body):
+    """Validated (start, destination) "lat,lng" strings from a request body."""
+    start = parse_point(body.get("start") or food_places.UST_LOCATION, "starting point")
+
+    if body.get("place_id"):
+        place = food_places.get_place(body["place_id"])
+        if place is None:
+            raise InputError("That food place isn't on our list.")
+        destination = parse_point(place["location"], "destination")
+    else:
+        destination = parse_point(body.get("destination"), "destination")
+
+    if start == destination:
+        raise InputError("The start and destination are the same spot. You're already there!")
+    return start, destination
 
 
 # ---------------------------------------------------------------- page
@@ -104,20 +123,66 @@ def api_route():
     if unit not in routing_api.UNITS:
         raise InputError("Unit must be km or mi.")
 
-    start = parse_point(body.get("start") or food_places.UST_LOCATION, "starting point")
+    start, destination = trip_points(body)
+    return jsonify(routing_api.get_route(start, destination, profile, unit))
 
-    if body.get("place_id"):
-        place = food_places.get_place(body["place_id"])
+
+@app.post("/api/compare")
+def api_compare():
+    """
+    Walk, bike and drive times to one place, side by side.
+    Body: {"start": "lat,lng" (optional), "place_id" | "destination", "unit": "km|mi"}
+    """
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        raise InputError("Send the trip details as JSON.")
+    unit = body.get("unit", "km")
+    if unit not in routing_api.UNITS:
+        raise InputError("Unit must be km or mi.")
+
+    start, destination = trip_points(body)
+    return jsonify(routing_api.compare_routes(start, destination, unit))
+
+
+MAX_CRAWL_STOPS = 5
+
+
+@app.post("/api/crawl")
+def api_crawl():
+    """
+    A multi-stop food crawl: start, then each food place in order.
+    Body: {"start": "lat,lng" (optional), "place_ids": ["jollibee", "kfc"],
+           "profile": "foot|bike|car", "unit": "km|mi"}
+    """
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        raise InputError("Send the trip details as JSON.")
+    profile = body.get("profile", "foot")
+    unit = body.get("unit", "km")
+    if profile not in routing_api.PROFILES:
+        raise InputError("Route type must be walk (foot), bike or drive (car).")
+    if unit not in routing_api.UNITS:
+        raise InputError("Unit must be km or mi.")
+
+    place_ids = body.get("place_ids")
+    if not isinstance(place_ids, list) or not all(isinstance(i, str) for i in place_ids):
+        raise InputError("place_ids must be a list of food place ids.")
+    if not 1 <= len(place_ids) <= MAX_CRAWL_STOPS:
+        raise InputError(f"Pick 1 to {MAX_CRAWL_STOPS} food places for a crawl.")
+    if len(set(place_ids)) != len(place_ids):
+        raise InputError("Each food place can only be in the crawl once.")
+
+    stops = [parse_point(body.get("start") or food_places.UST_LOCATION, "starting point")]
+    for place_id in place_ids:
+        place = food_places.get_place(place_id)
         if place is None:
             raise InputError("That food place isn't on our list.")
-        destination = parse_point(place["location"], "destination")
-    else:
-        destination = parse_point(body.get("destination"), "destination")
+        stop = parse_point(place["location"], "destination")
+        if stop == stops[-1]:
+            raise InputError("Two stops in a row are the same spot.")
+        stops.append(stop)
 
-    if start == destination:
-        raise InputError("The start and destination are the same spot. You're already there!")
-
-    return jsonify(routing_api.get_route(start, destination, profile, unit))
+    return jsonify(routing_api.get_crawl(stops, profile, unit))
 
 
 @app.get("/api/search")
