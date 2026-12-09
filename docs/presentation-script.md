@@ -20,7 +20,7 @@ Record as a screen capture with voiceover. Each section lists what to show.
 
 ## 5. Test cases (1.5 min)
 - Open `tests/test_routing_api.py` and `tests/test_api.py`.
-- Walk through three tests: compare survives one failing profile, crawl rejects duplicates, route caching saves API calls.
+- Walk through three tests: `test_compare_routes_survives_one_profile_failing`, `test_crawl_rejects_bad_requests` (includes duplicate stops), and `test_get_route_is_cached_so_changing_units_costs_no_extra_call`.
 - Explain the fake GraphHopper in `tests/conftest.py`: no key, no network.
 - In a terminal run `python -m pytest` and show 68 passing tests.
 

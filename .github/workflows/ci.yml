@@ -1,7 +1,7 @@
 name: CI
 
 # Runs automatically on every push and every pull request.
-# Branch protection on main requires the "test" checks to pass before merging.
+# Branch protection on main can require the "test" checks to pass before merging.
 on:
   push:
     branches: ['**']
